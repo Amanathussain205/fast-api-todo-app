@@ -15,8 +15,14 @@ if not DATABASE_URL:
         "DATABASE_URL is not set. Copy .env.example to .env and fill it in."
     )
 
-# Create the SQLAlchemy engine
-engine = create_engine(DATABASE_URL)
+# Hosts like Neon give "postgres://" or "postgresql://"; this app uses psycopg (v3)
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = "postgresql://" + DATABASE_URL[len("postgres://"):]
+if DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL[len("postgresql://"):]
+
+# Create the SQLAlchemy engine (pre_ping drops dead serverless connections)
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 
 # Create a Session factory
 SessionLocal = sessionmaker(bind=engine)
