@@ -13,7 +13,7 @@ A full-stack todo app: a **FastAPI** REST backend with **PostgreSQL** persistenc
 
 ## Tech stack
 
-`Python` · `FastAPI` · `SQLAlchemy 2.0` · `PostgreSQL` (psycopg 3) · `Pydantic` · `Streamlit` · `Requests`
+`Python` · `FastAPI` · `SQLAlchemy 2.0` · `PostgreSQL` (psycopg 3) · `Pydantic` · `Streamlit` · `Requests` · vanilla `HTML`/`CSS`/`JavaScript`
 
 ## Project structure
 
@@ -22,6 +22,7 @@ todo_app.py      FastAPI app: routes, file handling, DB session dependency
 database.py      SQLAlchemy engine and session (reads DATABASE_URL from .env)
 models.py        TodoModel table definition
 frontend.py      Streamlit frontend that calls the API
+web/             Web frontend served at /app (HTML, CSS, JS)
 .env.example     Template for your local settings
 ```
 
@@ -67,11 +68,31 @@ Edit `.env` and set `DATABASE_URL` to your own connection string. The `todos` ta
 uvicorn todo_app:app --reload
 ```
 
-**4. Run the frontend** (in a second terminal)
+**4. Open the web app**
+
+With the API running, open **http://127.0.0.1:8000/app**. The API serves the web frontend itself, so there's nothing else to start.
+
+The original Streamlit frontend still works too, in a second terminal:
 
 ```bash
 streamlit run frontend.py
 ```
+
+## Web frontend
+
+The `web/` folder is a plain HTML, CSS and JavaScript app with no build step.
+
+- **Progress at a glance:** the headline counts what's left, and a highlighter bar fills as you finish tasks.
+- **Quick capture:** type and press Enter. Attach a file with the paperclip, by dropping it on the box, or by pasting an image.
+- **Finish with one click:** ticking a task swipes a highlighter across it.
+- **Filter, search and sort:** All, To do and Done tabs, search as you type, and five sort orders.
+- **Edit in place:** rename a task, mark it done, replace its attachment or remove it.
+- **Image previews** with a full-size viewer, and links for other files.
+- **Safe deletes:** click delete twice to confirm a single task; *Delete all* asks first.
+- Keyboard shortcuts (`N` new task, `/` search), light and dark themes, and a mobile layout.
+- If the API isn't running, the page says so and shows the command to start it.
+
+To host the frontend somewhere else, open `web/index.html` from any static server and set the API address with the gear button. The API allows cross-origin requests; set `CORS_ORIGINS` in `.env` (comma-separated) to restrict them.
 
 ## What I learned
 

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Todo</title>
+  <meta name="description" content="A todo list with file attachments, backed by the FastAPI Todo API.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231A2742'/%3E%3Cpath d='M8 17l5 5 11-12' fill='none' stroke='%23FFE14D' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Apply the saved theme before first paint to avoid a flash.
+    try {
+      const t = localStorage.getItem("todo.theme");
+      if (t) document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#list">Skip to tasks</a>
+
+  <div class="page">
+    <header class="masthead">
+      <div class="masthead-top">
+        <p class="date" id="today"></p>
+        <div class="tools">
+          <span class="conn" id="conn" role="status" aria-live="polite">
+            <span class="conn-dot"></span><span class="conn-text">Connecting…</span>
+          </span>
+          <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch colour theme" title="Switch theme">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          </button>
+          <button class="icon-btn" id="settingsBtn" type="button" aria-label="API settings" title="API settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <h1 class="headline" id="headline">Your list</h1>
+      <div class="progress" aria-hidden="true"><span class="progress-ink" id="progressInk"></span></div>
+      <p class="summary" id="summary">Loading your tasks…</p>
+    </header>
+
+    <form class="composer" id="composer" autocomplete="off" novalidate>
+      <label class="sr-only" for="newTitle">New task</label>
+      <div class="composer-row">
+        <input id="newTitle" name="title" type="text" maxlength="100" placeholder="Add a task, then press Enter" required>
+        <span class="counter" id="counter" aria-hidden="true"></span>
+        <label class="attach-btn" title="Attach a file or image">
+          <input id="newFile" type="file" class="sr-only">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
+          <span class="sr-only">Attach a file</span>
+        </label>
+        <button class="btn btn-ink" id="addBtn" type="submit">Add task</button>
+      </div>
+      <div class="pending-file" id="pendingFile" hidden></div>
+      <p class="composer-hint">Drop a file anywhere on this box to attach it. Press <kbd>N</kbd> to start a new task.</p>
+    </form>
+
+    <div class="controls">
+      <div class="tabs" role="tablist" aria-label="Filter tasks">
+        <button role="tab" class="tab" data-filter="all" aria-selected="true">All <span class="tab-n" data-count="all">0</span></button>
+        <button role="tab" class="tab" data-filter="pending" aria-selected="false">To do <span class="tab-n" data-count="pending">0</span></button>
+        <button role="tab" class="tab" data-filter="done" aria-selected="false">Done <span class="tab-n" data-count="done">0</span></button>
+      </div>
+      <div class="controls-right">
+        <label class="search">
+          <span class="sr-only">Search tasks</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="search" type="search" placeholder="Search  /">
+        </label>
+        <label class="sort">
+          <span class="sr-only">Sort tasks</span>
+          <select id="sort">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="updated">Recently changed</option>
+            <option value="az">A to Z</option>
+            <option value="open">To do first</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <main id="list" class="sheet" aria-live="polite" aria-busy="true"></main>
+
+    <footer class="foot">
+      <button class="link-danger" id="clearAllBtn" type="button" hidden>Delete all tasks</button>
+      <a class="foot-link" id="docsLink" href="#" target="_blank" rel="noopener">API docs</a>
+    </footer>
+  </div>
+
+  <!-- Edit dialog -->
+  <dialog class="dialog" id="editDialog" aria-labelledby="editTitle">
+    <form method="dialog" id="editForm" novalidate>
+      <h2 id="editTitle">Edit task</h2>
+      <label class="field">
+        <span>Task</span>
+        <input id="editInput" type="text" maxlength="100" required>
+      </label>
+      <label class="field check">
+        <input id="editDone" type="checkbox">
+        <span>Mark as done</span>
+      </label>
+      <div class="field">
+        <span>Attachment</span>
+        <div id="editAttachment" class="edit-attachment"></div>
+        <div class="edit-file-actions">
+          <label class="btn btn-ghost">
+            <input id="editFile" type="file" class="sr-only">
+            <span id="editFileLabel">Replace file</span>
+          </label>
+          <label class="check small" id="removeWrap" hidden>
+            <input id="editRemove" type="checkbox"> <span>Remove current file</span>
+          </label>
+        </div>
+      </div>
+      <p class="form-error" id="editError" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" value="cancel" type="button" id="editCancel">Cancel</button>
+        <button class="btn btn-ink" id="editSave" type="submit">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Confirm dialog -->
+  <dialog class="dialog dialog-small" id="confirmDialog" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Delete all tasks?</h2>
+    <p id="confirmText">This removes every task and its attached file. It can't be undone.</p>
+    <div class="dialog-actions">
+      <button class="btn btn-ghost" type="button" id="confirmNo">Keep them</button>
+      <button class="btn btn-danger" type="button" id="confirmYes">Delete all</button>
+    </div>
+  </dialog>
+
+  <!-- Settings dialog -->
+  <dialog class="dialog dialog-small" id="settingsDialog" aria-labelledby="settingsTitle">
+    <form id="settingsForm" novalidate>
+      <h2 id="settingsTitle">API address</h2>
+      <p>Where the FastAPI server is running. Start it with <code>uvicorn todo_app:app --reload</code>.</p>
+      <label class="field">
+        <span>Base URL</span>
+        <input id="apiInput" type="url" placeholder="http://127.0.0.1:8000" required>
+      </label>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" type="button" id="settingsCancel">Cancel</button>
+        <button class="btn btn-ink" type="submit">Save and reconnect</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Image viewer -->
+  <dialog class="viewer" id="viewer" aria-label="Attached image">
+    <button class="viewer-close" id="viewerClose" type="button" aria-label="Close image">×</button>
+    <img id="viewerImg" alt="">
+    <a id="viewerOpen" target="_blank" rel="noopener">Open original</a>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

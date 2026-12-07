@@ -19,16 +19,18 @@ from database import SessionLocal, Base, engine
 from models import TodoModel
 from datetime import datetime
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 
 
 # =========================================================
 # CONFIGURATION
 # =========================================================
 
-UPLOAD_DIR = Path("uploads")
+UPLOAD_DIR = Path("/tmp/uploads") if os.getenv("VERCEL") else Path("uploads")
 
 # Create uploads folder if it doesn't exist
-UPLOAD_DIR.mkdir(exist_ok=True)
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # Create database tables if they don't exist yet
@@ -47,6 +49,25 @@ app = FastAPI(
 
 
 # =========================================================
+# CORS (lets the web frontend call the API from another origin)
+# =========================================================
+
+# Comma-separated list, e.g. "http://localhost:5500". Defaults to all origins.
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "*").split(",")
+    if origin.strip()
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# =========================================================
 # STATIC FILES
 # =========================================================
 
@@ -56,6 +77,22 @@ app.mount(
     StaticFiles(directory=str(UPLOAD_DIR)),
     name="uploads"
 )
+
+# Serve the web frontend at /app (open http://127.0.0.1:8000/app)
+WEB_DIR = Path(__file__).resolve().parent / "web"
+
+if WEB_DIR.exists():
+    app.mount(
+        "/app",
+        StaticFiles(directory=str(WEB_DIR), html=True),
+        name="web"
+    )
+
+
+@app.get("/app", include_in_schema=False)
+def web_app_redirect():
+    # "/app" without a trailing slash -> "/app/"
+    return RedirectResponse(url="/app/")
 
 
 # =========================================================
