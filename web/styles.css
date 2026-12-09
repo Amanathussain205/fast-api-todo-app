@@ -126,6 +126,17 @@ code { font-size: .9em; background: color-mix(in srgb, var(--ink) 8%, transparen
   text-wrap: balance;
 }
 
+/* "All done": the headline gets its own highlighter swipe */
+.headline.celebrate {
+  background-image: linear-gradient(transparent 60%, var(--hi) 60%, var(--hi) 92%, transparent 92%);
+  background-repeat: no-repeat; background-size: 100% 100%; width: fit-content; padding-right: .1em;
+}
+[data-theme="dark"] .headline.celebrate {
+  background-image: linear-gradient(transparent 74%, var(--hi) 74%, var(--hi) 92%, transparent 92%);
+}
+.headline.celebrate.swipe { animation: headline-swipe .7s .15s cubic-bezier(.3, .8, .3, 1) backwards; }
+@keyframes headline-swipe { from { background-size: 0% 100%; } }
+
 /* The highlighter progress bar */
 .progress {
   height: 14px; width: 100%;
@@ -274,8 +285,6 @@ code { font-size: .9em; background: color-mix(in srgb, var(--ink) 8%, transparen
 .task:first-child { border-top: 0; }
 .task:hover { background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
 .task.busy { opacity: .6; pointer-events: none; }
-.task.leaving { animation: leave .28s ease forwards; }
-@keyframes leave { to { opacity: 0; transform: translateX(18px); } }
 
 /* round checkbox */
 .check-btn {
@@ -286,8 +295,15 @@ code { font-size: .9em; background: color-mix(in srgb, var(--ink) 8%, transparen
 }
 .check-btn:hover { border-color: var(--ink); }
 .check-btn svg { width: 15px; height: 15px; fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.check-btn svg path { stroke-dasharray: 1; stroke-dashoffset: 1; }
 .task.done .check-btn { background: var(--hi); border-color: var(--hi-deep); }
 .task.done .check-btn svg { opacity: 1; stroke: #1A2742; }
+.task.done .check-btn svg path { stroke-dashoffset: 0; }
+/* Ticking a task: the circle gives a little bounce and the tick draws itself */
+.task.just-done .check-btn { animation: tick-pop .38s cubic-bezier(.3, 1.6, .5, 1); }
+.task.just-done .check-btn svg path { animation: tick-draw .3s .08s ease-out backwards; }
+@keyframes tick-pop { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes tick-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
 .task-main { min-width: 0; }
 .task-title {
@@ -354,14 +370,19 @@ code { font-size: .9em; background: color-mix(in srgb, var(--ink) 8%, transparen
   padding: 0 .15em;
 }
 
-.skeleton { padding: 1.1rem; display: grid; gap: 1.1rem; }
-.skeleton span {
-  display: block; height: 20px; border-radius: 6px;
+.skeleton { display: grid; }
+.skeleton-row {
+  display: grid; grid-template-columns: 28px 1fr; grid-template-rows: auto auto; gap: .45rem .9rem;
+  align-items: center; padding: 1.05rem 1rem 1.05rem 1.1rem; border-top: 1px solid var(--rule);
+}
+.skeleton-row:first-child { border-top: 0; }
+.skeleton-row i { grid-row: span 2; width: 28px; height: 28px; border-radius: 50%; }
+.skeleton-row span { display: block; height: 14px; border-radius: 6px; }
+.skeleton-row span.short { width: 26%; height: 10px; }
+.skeleton-row i, .skeleton-row span {
   background: linear-gradient(90deg, var(--rule), color-mix(in srgb, var(--rule) 40%, var(--sheet)), var(--rule));
   background-size: 200% 100%; animation: shimmer 1.2s linear infinite;
 }
-.skeleton span:nth-child(2) { width: 78%; }
-.skeleton span:nth-child(3) { width: 62%; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 /* ---------- Footer ---------- */

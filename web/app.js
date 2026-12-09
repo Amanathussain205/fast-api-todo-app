@@ -88,7 +88,7 @@
   }
 
   const ICON = {
-    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
     trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
     clip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>',
@@ -195,6 +195,65 @@
 
   const list = $("#list");
 
+  // ---------------------------------------------------------
+  // Motion: small, quick, and only where it explains a change.
+  // Everything here is skipped for people who ask their system
+  // for reduced motion.
+  // ---------------------------------------------------------
+
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const EASE = "cubic-bezier(.2, .8, .2, 1)";
+  let firstListPaint = true;
+
+  function animate(node, frames, options) {
+    if (reduceMotion.matches || !node?.animate) return null;
+    return node.animate(frames, { easing: EASE, fill: "backwards", ...options });
+  }
+
+  // Where every row is now, so the next render can glide from here.
+  function rowPositions() {
+    const map = new Map();
+    if (reduceMotion.matches) return map;
+    $$(".task", list).forEach(r => map.set(r.dataset.id, r.getBoundingClientRect().top));
+    return map;
+  }
+
+  // FLIP: rows that moved slide from their old spot; new rows fade in.
+  function animateRows(before) {
+    const rows = $$(".task", list);
+    if (firstListPaint) {
+      // First load: rows settle in one after another.
+      firstListPaint = false;
+      rows.slice(0, 10).forEach((r, i) => animate(r,
+        [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
+        { duration: 320, delay: i * 35 }));
+      return;
+    }
+    rows.forEach(r => {
+      const old = before.get(r.dataset.id);
+      if (old === undefined) {
+        animate(r, [{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], { duration: 240 });
+        return;
+      }
+      const dy = old - r.getBoundingClientRect().top;
+      if (Math.abs(dy) > 1) {
+        animate(r, [{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 300 });
+      }
+    });
+  }
+
+  // A number that changes gets a tiny nudge so the eye notices it.
+  function setCount(node, value) {
+    const text = String(value);
+    if (node.textContent === text) return;
+    const had = node.textContent !== "";
+    node.textContent = text;
+    if (had) animate(node, [{ transform: "translateY(-3px)", opacity: .4 }, { transform: "none", opacity: 1 }], { duration: 260 });
+  }
+
+  let lastHeadline = "";
+  let lastOpen = null;
+
   function visibleTodos() {
     const q = state.query.trim().toLowerCase();
     let items = state.todos.filter(t =>
@@ -218,9 +277,9 @@
     const pct = total ? Math.round((done / total) * 100) : 0;
 
     $("#progressInk").style.width = `${pct}%`;
-    $('[data-count="all"]').textContent = total;
-    $('[data-count="pending"]').textContent = open;
-    $('[data-count="done"]').textContent = done;
+    setCount($('[data-count="all"]'), total);
+    setCount($('[data-count="pending"]'), open);
+    setCount($('[data-count="done"]'), done);
     $("#clearAllBtn").hidden = total === 0;
 
     const headline = $("#headline");
@@ -238,12 +297,29 @@
       summary.innerHTML = `<strong>${done}</strong> of ${total} done, ${pct}% of the way there.`;
     }
     document.title = open ? `(${open}) Todo` : "Todo";
+
+    // The headline slides in when it says something new...
+    if (headline.textContent !== lastHeadline) {
+      if (lastHeadline) animate(headline, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 300 });
+      lastHeadline = headline.textContent;
+    }
+    // ...and gets a highlighter swipe when the last task is ticked off.
+    const finishedNow = lastOpen > 0 && open === 0 && total > 0;
+    headline.classList.toggle("celebrate", open === 0 && total > 0);
+    if (finishedNow && !reduceMotion.matches) {
+      headline.classList.remove("swipe"); void headline.offsetWidth; headline.classList.add("swipe");
+    }
+    lastOpen = open;
   }
 
   function renderState(kind) {
     list.setAttribute("aria-busy", kind === "loading" ? "true" : "false");
+    if (kind !== "loading") requestAnimationFrame(() =>
+      animate(list.firstElementChild, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 280 }));
     if (kind === "loading") {
-      list.replaceChildren(el("div", { class: "skeleton", "aria-label": "Loading tasks" }, el("span"), el("span"), el("span")));
+      list.replaceChildren(el("div", { class: "skeleton", "aria-label": "Loading tasks" },
+        ...[86, 64, 74].map(w => el("div", { class: "skeleton-row" },
+          el("i"), el("span", { style: `width:${w}%` }), el("span", { class: "short" })))));
       return;
     }
     if (kind === "error") {
@@ -327,7 +403,9 @@
     const items = visibleTodos();
     if (!items.length) return renderState("empty-filter");
     list.setAttribute("aria-busy", "false");
+    const before = rowPositions();
     list.replaceChildren(...items.map(taskRow));
+    animateRows(before);
   }
 
   // ---------------------------------------------------------
@@ -355,14 +433,16 @@
 
   async function toggle(t, row) {
     const next = !t.completed;
-    // Optimistic: swipe the highlighter immediately.
+    // Optimistic: tick and swipe the highlighter immediately.
     row.classList.toggle("done", next);
+    row.classList.toggle("just-done", next);
     renderHeaderOptimistic(t.id, next);
     try {
       const saved = await Todos.update(t.id, { completed: next });
       upsert(saved);
-      // Re-render after the swipe so a filtered view drops the row.
-      setTimeout(render, state.filter === "all" ? 0 : 450);
+      // Re-render once the swipe has played, so a filtered or "to do
+      // first" view moves the row after you've seen it get ticked.
+      setTimeout(render, 480);
     } catch (e) {
       row.classList.toggle("done", !next);
       toast(e.message, "error");
@@ -393,9 +473,12 @@
     try {
       await Todos.remove(t.id);
       row.classList.remove("busy");
-      row.classList.add("leaving");
       state.todos = state.todos.filter(x => x.id !== t.id);
-      setTimeout(render, 260);
+      const gone = animate(row,
+        [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(24px)" }],
+        { duration: 220, fill: "forwards" });
+      if (gone) await gone.finished.catch(() => {});
+      render();
       toast("Task deleted");
     } catch (e) {
       row.classList.remove("busy");
@@ -454,7 +537,7 @@
       if (state.filter === "done") setFilter("all");
       render();
       const row = $(`.task[data-id="${todo.id}"]`);
-      row?.animate?.([{ backgroundColor: "color-mix(in srgb, #FFE14D 45%, transparent)" }, { backgroundColor: "transparent" }], { duration: 900 });
+      animate(row, [{ backgroundColor: "color-mix(in srgb, #FFE14D 45%, transparent)" }, { backgroundColor: "transparent" }], { duration: 900, fill: "none" });
     } catch (err) {
       toast(err.message, "error");
     } finally {
