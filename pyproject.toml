@@ -9,6 +9,8 @@ dependencies = [
     "psycopg[binary]",
     "python-dotenv",
     "python-multipart",
+    "bcrypt>=4.1",
+    "PyJWT[crypto]>=2.8",
 ]
 
 [project.scripts]
