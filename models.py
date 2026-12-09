@@ -26,7 +26,35 @@ class UserModel(Base):
         String(255), unique=True, nullable=True
     )
 
+    # Goes up on every password reset; older login tokens stop working
+    token_version: Mapped[int] = mapped_column(default=0, server_default="0")
+
     created_at: Mapped[datetime] = mapped_column(default=datetime.now)
+
+
+# One-time "forgot password" links (only a hash of the secret is stored)
+class PasswordResetModel(Base):
+
+    __tablename__ = "password_resets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column()
+    used_at: Mapped[datetime | None] = mapped_column(nullable=True)
+
+
+# Recent login / sign-up / reset attempts, used to slow down password guessing
+class AuthAttemptModel(Base):
+
+    __tablename__ = "auth_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # e.g. "login:ali@x.com" or "login-ip:1.2.3.4"
+    key: Mapped[str] = mapped_column(String(255), index=True)
+    created_at: Mapped[datetime] = mapped_column(index=True)
 
 
 # SQLAlchemy model representing the "todos" table

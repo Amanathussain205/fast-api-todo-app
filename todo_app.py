@@ -18,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from database import Base, engine, get_db
 from models import TodoModel, UserModel
-from auth import get_current_user, router as auth_router
+from auth import add_missing_columns, get_current_user, router as auth_router
 from datetime import datetime
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -37,6 +37,9 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 # Create database tables if they don't exist yet
 Base.metadata.create_all(bind=engine)
+
+# New columns on the users table (e.g. token_version)
+add_missing_columns()
 
 # create_all() never changes a table that already exists, so give the
 # old "todos" table its new owner column by hand (safe to run every start).

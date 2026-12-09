@@ -40,6 +40,8 @@ web/             Web frontend served at /app (HTML, CSS, JS)
 | `POST` | `/auth/signup` | Create an account (`name`, `email`, `password`) |
 | `POST` | `/auth/login` | Log in with email and password |
 | `POST` | `/auth/google` | Log in with a Google ID token (`credential`) |
+| `POST` | `/auth/forgot-password` | Email a one-time reset link (`email`) |
+| `POST` | `/auth/reset-password` | Set a new password from that link (`token`, `password`) |
 | `GET` | `/auth/me` | The logged-in user |
 | `GET` | `/auth/config` | Whether Google sign-in is enabled |
 
@@ -57,6 +59,13 @@ Environment variables:
 | `JWT_SECRET` | Yes on Vercel | Long random string that signs login tokens. Make one with `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `GOOGLE_CLIENT_ID` | No | Turns on "Continue with Google" (OAuth client id from Google Cloud Console) |
 | `JWT_EXPIRE_DAYS` | No | How long a login lasts, default 7 |
+| `RESEND_API_KEY` | For reset emails | API key from resend.com. Without it, the reset link is only written to the server log |
+| `EMAIL_FROM` | No | Sender, e.g. `Todo <no-reply@yourdomain.com>`. The default `onboarding@resend.dev` only delivers to your own Resend account email |
+| `APP_URL` | No | Public address used in reset links. On Vercel the production address is used automatically |
+
+**Forgot password:** the link is valid for 30 minutes and works once. Resetting logs you out on every other device.
+
+**Too many tries:** after 5 wrong passwords for one email (or 30 from one IP address) in 15 minutes, logins wait until the oldest try is 15 minutes old. Reset emails are limited to 3 per address per hour, and sign-ups to 10 per IP address per hour.
 
 Todos created before accounts existed have no owner, so they no longer appear in the app.
 The Streamlit frontend (`frontend.py`) does not log in yet, so it can't load todos anymore.
