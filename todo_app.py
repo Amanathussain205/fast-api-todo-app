@@ -14,9 +14,11 @@ from fastapi import (
 )
 
 from pydantic import BaseModel, Field
+from sqlalchemy import text
 from sqlalchemy.orm import Session
-from database import SessionLocal, Base, engine
-from models import TodoModel
+from database import Base, engine, get_db
+from models import TodoModel, UserModel
+from auth import get_current_user, router as auth_router
 from datetime import datetime
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -35,6 +37,18 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 # Create database tables if they don't exist yet
 Base.metadata.create_all(bind=engine)
+
+# create_all() never changes a table that already exists, so give the
+# old "todos" table its new owner column by hand (safe to run every start).
+if engine.dialect.name == "postgresql":
+    with engine.begin() as connection:
+        connection.execute(text(
+            "ALTER TABLE todos ADD COLUMN IF NOT EXISTS user_id INTEGER "
+            "REFERENCES users(id) ON DELETE CASCADE"
+        ))
+        connection.execute(text(
+            "CREATE INDEX IF NOT EXISTS ix_todos_user_id ON todos (user_id)"
+        ))
 
 
 # =========================================================
@@ -65,6 +79,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# =========================================================
+# ACCOUNTS (/auth/signup, /auth/login, /auth/google, /auth/me)
+# =========================================================
+
+app.include_router(auth_router)
 
 
 # =========================================================
@@ -123,26 +144,6 @@ class Todo(BaseModel):
     model_config = {
         "from_attributes": True
     }
-
-
-# =========================================================
-# DATABASE SESSION
-# =========================================================
-
-def get_db():
-
-    # Create database session
-    db = SessionLocal()
-
-    try:
-
-        # Give the session to the endpoint
-        yield db
-
-    finally:
-
-        # Close the session
-        db.close()
 
 
 # =========================================================
@@ -219,7 +220,10 @@ async def create_todo(
     file: UploadFile | None = File(None),
 
     # Database session
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+
+    # Logged-in user (401 if the token is missing or expired)
+    user: UserModel = Depends(get_current_user)
 ):
 
     # Start with no file
@@ -233,7 +237,8 @@ async def create_todo(
     todo = TodoModel(
         title=title,
         completed=False,
-        file_path=file_path
+        file_path=file_path,
+        user_id=user.id
     )
 
     # Add to database
@@ -258,11 +263,14 @@ def get_todos(
         default=None,
         description="Filter Todos by completion status"
     ),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+
+    # Logged-in user (401 if the token is missing or expired)
+    user: UserModel = Depends(get_current_user)
 ):
 
-    # Start query
-    query = db.query(TodoModel)
+    # Start query (only this user's Todos)
+    query = db.query(TodoModel).filter(TodoModel.user_id == user.id)
 
     # Apply completion filter
     if completed is not None:
@@ -283,12 +291,16 @@ def get_todos(
 @app.get("/todos/{todo_id}", response_model=Todo)
 def get_todo(
     todo_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+
+    # Logged-in user (401 if the token is missing or expired)
+    user: UserModel = Depends(get_current_user)
 ):
 
     # Find Todo
     todo = db.query(TodoModel).filter(
-        TodoModel.id == todo_id
+        TodoModel.id == todo_id,
+        TodoModel.user_id == user.id
     ).first()
 
     # Todo doesn't exist
@@ -327,12 +339,16 @@ async def update_todo(
     remove_file: bool = Form(False),
 
     # Database session
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+
+    # Logged-in user (401 if the token is missing or expired)
+    user: UserModel = Depends(get_current_user)
 ):
 
     # Find Todo
     todo = db.query(TodoModel).filter(
-        TodoModel.id == todo_id
+        TodoModel.id == todo_id,
+        TodoModel.user_id == user.id
     ).first()
 
     # Todo doesn't exist
@@ -402,12 +418,16 @@ async def update_todo(
 @app.delete("/todos/{todo_id}")
 def delete_todo(
     todo_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+
+    # Logged-in user (401 if the token is missing or expired)
+    user: UserModel = Depends(get_current_user)
 ):
 
     # Find Todo
     todo = db.query(TodoModel).filter(
-        TodoModel.id == todo_id
+        TodoModel.id == todo_id,
+        TodoModel.user_id == user.id
     ).first()
 
     if todo is None:
@@ -436,11 +456,14 @@ def delete_todo(
 
 @app.delete("/todos")
 def delete_all_todos(
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+
+    # Logged-in user (401 if the token is missing or expired)
+    user: UserModel = Depends(get_current_user)
 ):
 
-    # Get all Todos
-    todos = db.query(TodoModel).all()
+    # Get all of this user's Todos
+    todos = db.query(TodoModel).filter(TodoModel.user_id == user.id).all()
 
     # Delete physical files
     for todo in todos:

@@ -32,6 +32,23 @@
   let API = store.get("todo.api", defaultApiBase()).replace(/\/+$/, "");
 
   // ---------------------------------------------------------
+  // Account (token saved by login.html)
+  // ---------------------------------------------------------
+
+  const TOKEN_KEY = "todo.token";
+  const USER_KEY = "todo.user";
+
+  function readUser() {
+    try { return JSON.parse(store.get(USER_KEY, "null")); } catch { return null; }
+  }
+  let user = readUser();
+
+  function logout({ expired = false } = {}) {
+    try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY); } catch { /* ignore */ }
+    location.replace(expired ? "login.html?expired=1" : "login.html");
+  }
+
+  // ---------------------------------------------------------
   // State
   // ---------------------------------------------------------
 
@@ -90,12 +107,20 @@
   async function api(path, { method = "GET", form } = {}) {
     let res;
     try {
-      res = await fetch(API + path, { method, body: form });
+      const token = store.get(TOKEN_KEY, "");
+      res = await fetch(API + path, {
+        method, body: form,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
     } catch {
       setConnection("offline");
       throw new ApiError(`Can't reach the API at ${API}.`, 0);
     }
     setConnection("online");
+    if (res.status === 401) {
+      logout({ expired: true });
+      throw new ApiError("Please log in again.", 401);
+    }
     let body = null;
     const text = await res.text();
     try { body = text ? JSON.parse(text) : null; } catch { body = text; }
@@ -621,6 +646,42 @@
   }
 
   // ---------------------------------------------------------
+  // Account button + dialog
+  // ---------------------------------------------------------
+
+  const accountDialog = $("#accountDialog");
+
+  function initials(u) {
+    const name = (u && (u.name || u.email)) || "?";
+    return name.trim().charAt(0).toUpperCase() || "?";
+  }
+
+  function paintAccount() {
+    $("#accountBtn").textContent = initials(user);
+    $("#accountAvatar").textContent = initials(user);
+    if (!user) return;
+    $("#accountName").textContent = user.name;
+    $("#accountEmail").textContent = user.email;
+    $("#accountVia").textContent = user.has_google && user.has_password
+      ? "You can log in with Google or your password."
+      : user.has_google ? "You log in with Google." : "You log in with your email and password.";
+    const first = (user.name || "").split(" ")[0];
+    const date = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+    $("#today").textContent = first ? `Hi ${first} · ${date}` : date;
+  }
+
+  $("#accountBtn").addEventListener("click", () => accountDialog.showModal());
+  $("#accountClose").addEventListener("click", () => accountDialog.close());
+  $("#logoutBtn").addEventListener("click", () => logout());
+
+  // Refresh the saved profile (also catches tokens that expired)
+  api("/auth/me").then(u => {
+    user = u;
+    store.set(USER_KEY, JSON.stringify(u));
+    paintAccount();
+  }).catch(() => { /* api() already handled 401 / offline */ });
+
+  // ---------------------------------------------------------
   // Image viewer
   // ---------------------------------------------------------
 
@@ -695,6 +756,7 @@
 
   $("#today").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
   $("#docsLink").href = `${API}/docs`;
+  paintAccount();
   setFilter(state.filter);
   load();
 

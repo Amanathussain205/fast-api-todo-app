@@ -11,6 +11,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <script>
+    // Not logged in? Go to the login page before anything draws.
+    try {
+      if (!localStorage.getItem("todo.token")) location.replace("login.html");
+    } catch (e) {}
     // Apply the saved theme before first paint to avoid a flash.
     try {
       const t = localStorage.getItem("todo.theme");
@@ -35,6 +39,7 @@
           <button class="icon-btn" id="settingsBtn" type="button" aria-label="API settings" title="API settings">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
           </button>
+          <button class="avatar-btn" id="accountBtn" type="button" aria-label="Your account" title="Your account">?</button>
         </div>
       </div>
 
@@ -149,6 +154,20 @@
         <button class="btn btn-ink" type="submit">Save and reconnect</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Account dialog -->
+  <dialog class="dialog dialog-small" id="accountDialog" aria-labelledby="accountTitle">
+    <h2 id="accountTitle">Your account</h2>
+    <div class="account-card">
+      <span class="avatar-btn" id="accountAvatar" aria-hidden="true">?</span>
+      <div><strong id="accountName"></strong><span id="accountEmail"></span></div>
+    </div>
+    <p id="accountVia"></p>
+    <div class="dialog-actions">
+      <button class="btn btn-ghost" type="button" id="accountClose">Close</button>
+      <button class="btn btn-ink" type="button" id="logoutBtn">Log out</button>
+    </div>
   </dialog>
 
   <!-- Image viewer -->

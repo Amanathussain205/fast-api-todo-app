@@ -37,6 +37,29 @@ web/             Web frontend served at /app (HTML, CSS, JS)
 | `PUT` | `/todos/{id}` | Update `title`, `completed`, replace `file`, or `remove_file` |
 | `DELETE` | `/todos/{id}` | Delete a todo and its attachment |
 | `DELETE` | `/todos` | Delete all todos |
+| `POST` | `/auth/signup` | Create an account (`name`, `email`, `password`) |
+| `POST` | `/auth/login` | Log in with email and password |
+| `POST` | `/auth/google` | Log in with a Google ID token (`credential`) |
+| `GET` | `/auth/me` | The logged-in user |
+| `GET` | `/auth/config` | Whether Google sign-in is enabled |
+
+Every `/todos` endpoint needs a login: send `Authorization: Bearer <access_token>`. Each user only sees their own todos.
+
+## Accounts
+
+Passwords are hashed with bcrypt and never stored as plain text. Logging in returns a JWT access token (valid 7 days by default) that the web app keeps in `localStorage`. The web app opens on `/app/login.html` until you log in.
+
+Environment variables:
+
+| Variable | Needed | What it does |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | Neon / PostgreSQL connection string |
+| `JWT_SECRET` | Yes on Vercel | Long random string that signs login tokens. Make one with `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `GOOGLE_CLIENT_ID` | No | Turns on "Continue with Google" (OAuth client id from Google Cloud Console) |
+| `JWT_EXPIRE_DAYS` | No | How long a login lasts, default 7 |
+
+Todos created before accounts existed have no owner, so they no longer appear in the app.
+The Streamlit frontend (`frontend.py`) does not log in yet, so it can't load todos anymore.
 
 Interactive docs are available at `http://127.0.0.1:8000/docs` once the API is running.
 

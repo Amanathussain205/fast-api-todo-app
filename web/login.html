@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in · Todo</title>
+  <meta name="description" content="Log in or create an account to keep your own todo list.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231A2742'/%3E%3Cpath d='M8 17l5 5 11-12' fill='none' stroke='%23FFE14D' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    try {
+      const t = localStorage.getItem("todo.theme");
+      if (t) document.documentElement.dataset.theme = t;
+      else if (matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.dataset.theme = "dark";
+    } catch (e) {}
+  </script>
+</head>
+<body class="auth-body"
+      data-token-key="todo.token"
+      data-user-key="todo.user"
+      data-api-key="todo.api"
+      data-api-default="http://127.0.0.1:8000"
+      data-served-under="/app"
+      data-auth-path="/auth"
+      data-home="./">
+
+  <main class="auth">
+    <section class="auth-intro" aria-hidden="true">
+      <p class="date">Todo</p>
+      <h1 class="headline auth-headline">Every task, <span class="mark">in its place.</span></h1>
+      <div class="auth-paper">
+        <div class="auth-line done"><span class="auth-tick"></span><span>Write the report</span></div>
+        <div class="auth-line done"><span class="auth-tick"></span><span>Call the bank</span></div>
+        <div class="auth-line"><span class="auth-tick"></span><span>Plan next week</span></div>
+        <div class="auth-line"><span class="auth-tick"></span><span>Buy groceries</span></div>
+      </div>
+      <p class="summary">Your list is private to your account and follows you to any device.</p>
+    </section>
+
+    <section class="auth-card sheet" aria-labelledby="authTitle">
+      <div class="tabs auth-tabs" role="tablist" aria-label="Log in or sign up">
+        <button role="tab" class="tab" id="tabLogin" data-mode="login" aria-selected="true">Log in</button>
+        <button role="tab" class="tab" id="tabSignup" data-mode="signup" aria-selected="false">Sign up</button>
+      </div>
+
+      <h2 id="authTitle" class="auth-title">Welcome back</h2>
+      <p class="auth-sub" id="authSub">Log in to see your tasks.</p>
+
+      <div id="googleArea" class="auth-google" hidden>
+        <div id="googleButton"></div>
+        <div class="auth-or"><span>or with email</span></div>
+      </div>
+
+      <form id="authForm" novalidate>
+        <label class="field" id="nameField" hidden>
+          <span>Your name</span>
+          <input id="name" name="name" type="text" maxlength="100" autocomplete="name" placeholder="Amanat Hussain">
+        </label>
+        <label class="field">
+          <span>Email</span>
+          <input id="email" name="email" type="email" maxlength="255" autocomplete="email" placeholder="you@example.com" required>
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <span class="pw-wrap">
+            <input id="password" name="password" type="password" minlength="8" maxlength="72" autocomplete="current-password" required>
+            <button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password" aria-pressed="false">Show</button>
+          </span>
+          <small class="field-hint" id="pwHint" hidden>At least 8 characters.</small>
+        </label>
+        <p class="form-error" id="authError" role="alert"></p>
+        <button class="btn btn-ink auth-submit" id="authSubmit" type="submit">Log in</button>
+      </form>
+
+      <p class="auth-switch" id="authSwitch">New here? <button type="button" class="link-btn" data-mode="signup">Create an account</button></p>
+    </section>
+  </main>
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="login.js"></script>
+</body>
+</html>
